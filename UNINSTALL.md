@@ -14,7 +14,7 @@ Run this from the clone's root folder. It acts only when the link belongs to thi
 
 ```sh
 link=~/.omp/agent/extensions/rex-turn-state.ts
-if [ -L "$link" ] && [ "$(readlink "$link")" = "$PWD/bin/rex-turn-hook.ts" ]; then
+if [ -L "$link" ] && [ "$link" -ef bin/rex-turn-hook.ts ]; then
   rm "$link"
   rm -rf ~/.local/state/rex-turns
   echo "removed the extension link and turn state"
