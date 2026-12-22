@@ -1,0 +1,8 @@
+# Personal to each clone. Install creates the first three from settings.example.md and templates/.
+/settings.md
+/ledger.md
+/projects.md
+/briefs/
+/.omp/skill-stats
+/.scratch/
+.DS_Store
