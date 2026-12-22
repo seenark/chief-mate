@@ -75,7 +75,7 @@ Each Backend has its own watch script, and their jobs may be live at once.
 
 The user asks to clean up:
 
-1. For each `reported` row, and each unfinished row that the user names as abandoned, read-only: `git -C <worktree path> status --porcelain` (dirty or clean).
+1. For each `reported` row, and each unfinished row that the user names as abandoned, read-only: `git -C <worktree path> status --porcelain` (dirty or clean). Skip the check for a row whose worktree is the project path, and list it as `no worktree`.
 2. One `ask` checkbox form listing them, clean ones preselected, dirty ones marked with their tab.
 3. Per chosen row: `orca worktree rm --worktree "id:<worktree id>" --delete-branch --json`, never `--force`. Orca deletes the branch only when it proves it merged. Delete the ledger row only when the worktree is gone; report removed, kept branches, and refusals with their reason. A `setup` row has no worktree: only delete the row.
 
@@ -131,7 +131,7 @@ Every `rex` command on a chat's block passes `-s <block id>`: the block lives in
 
 **Reopen** (tab closed, Rex restarted, or the user asks for the chat back): Launch steps 1 and 3 with the row's worktree path and tab name, `--session-id <omp session id>`, and no `--model`, `--thinking`, or prompt; omp reopens the same conversation with its model and thinking level. `rm -f` the old block's state file, put the new block id in the ledger.
 
-**Branch at Teardown**: `git -C <repo path> branch -d <project>-<slug>`. When git refuses as not merged (a squash merge), run `gh pr list --head <project>-<slug> --state merged --json number` with cwd `<repo path>`; a non-empty list proves the merge, then `git -C <repo path> branch -D <project>-<slug>`. Otherwise keep the branch and report it.
+**Branch at Teardown**: `git -C <repo path> branch -d <project>-<slug>`. When git refuses as not merged (a squash merge), run `gh pr list --head <project>-<slug> --state merged --json number` with cwd `<repo path>`; a non-empty list proves the merge, then `git -C <repo path> branch -D <project>-<slug>`. When the list is empty or `gh` fails, keep the branch and report it.
 
 Turn state comes from `bin/rex-turn-hook.ts`, installed for every omp as the symlink `~/.omp/agent/extensions/rex-turn-state.ts`: the lead session's `agent_start`/`agent_end` write `working|idle <epoch ms>` to `~/.local/state/rex-turns/<REX_BLOCK>`; subagents (`hasUI` false) are skipped. omp loads the file at startup: an omp started before the current version never reports idle or reports it early, so `/exit` it and Reopen before chaining.
 
@@ -143,10 +143,10 @@ A tab made by Launch runs omp as its program, so `/exit` closes the tab: restart
 
 For every item on Tern. The chat is an omp program in a tab of the Tern session named after the project (its `name` in `projects.md`); its ledger `backend` is `tern`, `chat id` is the Tern block id, `omp session id` is the UUID it was launched with, `worktree id` is the worktree path (the project path during Project setup). Sections 2–7 apply with these swaps.
 
-Every `tern` command carries `--window ""`, the main window. Without it, Tern uses the window of the calling pane and does not see blocks in other windows.
+Every `tern` command carries `--window ""`, the main window. Without it, Tern uses the window of the calling pane and does not see blocks in other windows. When a command fails with `no Tern is running`, ask the user to open Tern.
 
 **Launch** `<dir> <tab> <model> <effort> <prompt>`, where `<project>` is the project's name in `projects.md`:
-1. `tern ls --json --window "" | jq --arg s "<project>" 'any(.sessions[]; .name == $s)'`. Check at every launch: a session disappears when its last block closes.
+1. `tern ls --json --window "" | jq --arg s "<project>" 'any(.sessions[]; .name == $s)'`. Check at every launch, because a session can disappear with its last tab; an empty one still takes a new tab.
 2. `uuid=$(uuidgen | tr A-Z a-z)`.
 3. When step 1 printed `true`: `tern new tab "<project>" --window "" --cwd <dir> --json -- omp --model <model> --thinking <effort> --session-id "$uuid" "<prompt>"`. When `false`: `tern new session "<project>" --window "" --cwd <dir> --json -- omp --model <model> --thinking <effort> --session-id "$uuid" "<prompt>"`. Chat id: `.block`; omp session id: `$uuid`.
 4. `tern rename <block id> "<tab>" --window ""`.
@@ -156,7 +156,7 @@ Every `tern` command carries `--window ""`, the main window. Without it, Tern us
 | Project setup launch (2.2) | Launch `<repo path>` `"<project> · setup"` `<small model>` `<small effort>` `"$(cat <brief>)"` |
 | grill launch (3.2–3.3) | `git -C <repo path> worktree add -b <project>-<slug> <tern worktree root>/<project>/<project>-<slug> <main checkout's current branch>`, then Launch `<worktree path>` `"<project> · <slug>"` `<model>` `<effort>` `"$(cat <brief>)"` |
 | chain (4.2) | `bin/tern-chain.sh <block id> <to-spec> <to-tickets> <poteto>`; its last output line is the poteto send time. On failure its error line names the reason |
-| is it working? | `tern inspect --json --window "" \| jq '.panes[] \| select(.pane == <block id>) \| .working'`: `true` or `false`; `true` also while the chat waits for an answer in a form. `no Tern is running` means unknown, not `missing` |
+| is it working? | `tern inspect --json --window "" \| jq '.panes[] \| select(.pane == <block id>) \| .working'`: `true` or `false`; `true` also while the chat waits for an answer in a form, `false` while only a background bash job runs. `no Tern is running` means unknown, not `missing` |
 | watch (2.4, 5) | `SINCE_MS=<send or launch time> bin/tern-watch.sh <block id>...`, with `POLL_SECS=20` for Project setup; prints `<block id> <state>`: `idle`, `resumed`, `stopped`, or `missing` |
 | read last reply (2.5, 5 Report) | `bin/tern-last-reply.sh <omp session id>`; it works on a closed tab and with Tern not running, so no Reopen first |
 | Side chat (6) | Launch `<repo path>` `"<project> · side"` `<model>` `<effort>` `"$(cat <brief>)"`; for `claude:`, the command after `--` is `claude --model opus "$(cat <brief>)"` |
@@ -164,16 +164,16 @@ Every `tern` command carries `--window ""`, the main window. Without it, Tern us
 
 **Arm and Re-arm**: skip the working check. Watch every `running` row that no live watch job lists, working or not: the watcher also prints a chat that already ended. At Re-arm the poteto send time is gone, so use the start of the oldest row's `dispatched at` day: `SINCE_MS=$(date -j -f '%Y-%m-%d %T' '<date> 00:00:00' +%s000)`. Use the same for a `setup` row: run section 2 step 4 with it.
 
-**Report** by state: `idle` is finished. `resumed` is finished, and say that a Tern restart interrupted the turn. `stopped` is stopped: name the tab. `missing`: the tab is closed or its omp ended; say so, with what the last reply shows.
+**Report** by state: `idle` is finished. `resumed` is finished, and say that a Tern restart interrupted the turn. `stopped` is stopped, by Esc, an error, or a restart that ended its background jobs: name the tab. `missing`: run `pgrep -f <omp session id>` first. A process means that the chat still runs in another window: ask the user to move the tab back to the main window, then watch it again. No process: the tab is closed or its omp ended; say so, with what the last reply shows.
 
 **Send** a message by hand: `tern send --window "" <block id> paste "$(cat <file>)"`, then `tern send --window "" <block id> keys enter`.
 
-**Reopen** (the watcher printed `missing`, or the user asks for a closed chat back): `tern close <old block id> --window ""`, because a tab whose omp crashed stays open (`no block is called` is fine). Then Launch with the row's worktree path and tab name, `--session-id <omp session id>` in place of `$uuid`, and no `--model`, `--thinking`, or prompt; omp reopens the same conversation with its model and thinking level. Put the new block id in the ledger. An interrupted turn does not continue by itself after Reopen: tell the user. A chat that Tern restored after a restart keeps its block id and continues on its own: change nothing.
+**Reopen** (the watcher printed `missing`, or the user asks for a closed chat back), only when `pgrep -f <omp session id>` finds no process: `tern close <old block id> --window ""`, because a tab whose omp crashed stays open (`no block is called` is fine). Then Launch with the row's worktree path and tab name, `--session-id <omp session id>` in place of `$uuid`, and no `--model`, `--thinking`, or prompt; omp reopens the same conversation with its model and thinking level. Put the new block id in the ledger. An interrupted turn does not continue by itself after Reopen: tell the user. A chat that Tern restored after a restart keeps its block id and continues on its own: change nothing.
 
 **Adopt** an existing omp tab (the user ran grill by hand):
 1. `tern inspect --json --window "" | jq '.panes[] | {pane, cwd, title, omp_session_file}'` and find the pane by its cwd or title. Its `pane` is the chat id. Not listed: the chat is in another window, so ask the user to move the tab to the main window first.
 2. omp session id: the UUID at the end of the pane's `omp_session_file` (`…_<uuid>.jsonl`). `null`: omp has not reported it yet; inspect again.
 3. Tern cannot show unsent text. Ask the user every time whether the chat's editor holds any, and send nothing until they confirm that it is empty.
-4. No omp restart. `tern rename <block id> "<project> · <slug>" --window ""`, then the ledger row; `worktree id` is its cwd. When that is the project's main checkout, the Task has no worktree: at Teardown run no git command, leave the chat open, and only delete the row.
+4. No omp restart. `tern rename <block id> "<project> · <slug>" --window ""`, then the ledger row: slug from the topic, delivery from an `ask` form, status `grill`; `worktree id` is its cwd. When that is the project's main checkout, the Task has no worktree: at Teardown run no git command, leave the chat open, and only delete the row.
 
-The MCP note at the end of section 8 applies too. On Tern, end the chat with `tern close <block id> --window ""`, Reopen, and Send the message.
+The MCP note at the end of section 8 applies too. On Tern, ask the user to confirm that the chat's editor is empty, end the chat with `tern close <block id> --window ""`, Reopen, and Send the message.
