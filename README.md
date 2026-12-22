@@ -1,6 +1,6 @@
 # chief-mate
 
-You talk to one omp chat. It sends your project work to agent chats in [Rex](https://www.superlogical.com/rex/download) or [Orca](https://orca.dev/docs/install), and it never does that work itself.
+You talk to one omp chat. It sends your project work to agent chats in [Rex](https://www.superlogical.com/rex/download), [Tern](https://build.stencil.so/tern), or [Orca](https://orca.dev/docs/install), and it never does that work itself.
 
 One piece of work in one project is a Task. Each Task gets its own worktree and chat, and goes through four stages:
 
@@ -19,13 +19,14 @@ Before the first Task in a project, chief-mate runs Project setup in that projec
 
 ## What you need
 
-macOS is supported. Linux is untested. You need Rex or Orca, and either one alone is enough.
+macOS is supported. Linux is untested. You need Rex, Tern, or Orca, and any one alone is enough.
 
 | prerequisite | where it comes from |
 |---|---|
 | git, `jq`, Node.js | `brew install git jq node` |
 | omp 18.11.1 or later | <https://omp.sh/docs/install> |
 | Rex | <https://www.superlogical.com/rex/download> |
+| Tern | `curl -fsSL https://stencil.so/tern.sh \| sh`, or <https://build.stencil.so/tern> |
 | Orca | <https://orca.dev/docs/install>, then register the command under **Settings → General → Orca CLI** |
 | GitHub CLI, signed in | `brew install gh`, then `gh auth login` |
 | beads | `npm install -g @beads/bd` |
@@ -67,9 +68,11 @@ Edit `settings.md`:
 - Set `reply language`, the two models, and the two efforts. Use models that `omp models` lists.
 - Set `backends` and `default backend` to what you have.
 - With Rex, set `rex worktree root` to an absolute path and create that folder.
+- With Tern, set `tern worktree root` to an absolute path and create that folder. It may be the same as the Rex folder.
 - Without Rex, set `rex worktree root` and `rex session` to `-`.
+- Without Tern, set `tern worktree root` to `-`.
 
-With Rex, link the omp extension. It tells chief-mate when a Rex chat finishes a turn.
+With Rex, link the omp extension. It tells chief-mate when a Rex chat finishes a turn. Tern needs no extension.
 
 ```sh
 mkdir -p ~/.omp/agent/extensions
@@ -88,7 +91,7 @@ Send these messages to chief-mate from the clone folder.
 in my-project, add dark mode
 ```
 
-chief-mate asks for the Delivery level and the size, and for the backend if you use both. For a new project it also confirms the path. It then opens the Task chat and tells you the tab name. Answer the grill questions in that tab.
+chief-mate asks for the Delivery level and the size, and for the backend if you use more than one. For a new project it also confirms the path. It then opens the Task chat and tells you the tab name. Answer the grill questions in that tab.
 
 **Pass the Gate.**
 
@@ -121,7 +124,7 @@ Your values are in `settings.md`. Edit a row, or ask chief-mate to change it. Th
 | setting | example value | meaning |
 |---|---|---|
 | `reply language` | `Thai` | The language chief-mate and its chats use with you. |
-| `backends` | `rex, orca` | `rex`, `orca`, or both. |
+| `backends` | `rex, tern, orca` | One or more of `rex`, `tern`, and `orca`. |
 | `default backend` | `rex` | Preselected for each Task, and used for Side chats. |
 | `small model` | `anthropic/claude-sonnet-5-6` | Docs, config, one-file fixes, questions, and Project setup. |
 | `small effort` | `low` | Thinking level for small work. |
@@ -129,8 +132,11 @@ Your values are in `settings.md`. Edit a row, or ask chief-mate to change it. Th
 | `large effort` | `medium` | Thinking level for large work. |
 | `rex worktree root` | `/absolute/path/to/worktrees` | Rex Tasks get their worktree in `<root>/<project>/`. `-` without Rex. |
 | `rex session` | `chief-mate-tasks` | The Rex session that holds Task tabs. `-` without Rex. |
+| `tern worktree root` | `/absolute/path/to/worktrees` | Tern Tasks get their worktree in `<root>/<project>/`. `-` without Tern. |
 
 To add Rex later, add it to `backends`, set the two Rex rows, and link the extension as shown above.
+
+To add Tern later, add it to `backends`, set `tern worktree root`, and create that folder. Or ask chief-mate to add Tern; it asks for the folder and creates it.
 
 Write your own rules under **Personal rules** in `settings.md`. They add to the hard rules in [AGENTS.md](AGENTS.md) and cannot override them.
 

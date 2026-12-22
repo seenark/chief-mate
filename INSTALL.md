@@ -13,6 +13,7 @@ Find these out yourself. Do not ask the user, and change nothing yet.
 | git, `jq`, `npm` | `command -v` | `brew install git jq node` |
 | omp 18.11.1 or later | `omp --version` | <https://omp.sh/docs/install> |
 | Rex | `command -v rex`; when absent, look for `/Applications/Rex.app` | <https://www.superlogical.com/rex/download> |
+| Tern | `command -v tern`; it works from any terminal, so no Tern tab is needed | `curl -fsSL https://stencil.so/tern.sh \| sh`, or <https://build.stencil.so/tern> |
 | Orca | `command -v orca` | <https://orca.dev/docs/install>, then register the command under **Settings → General → Orca CLI** |
 | GitHub CLI, signed in | `gh auth status` | `brew install gh`, then the user runs `gh auth login` |
 | beads | `command -v bd` | `npm install -g @beads/bd` |
@@ -24,11 +25,11 @@ Find these out yourself. Do not ask the user, and change nothing yet.
 
 Also note whether `settings.md`, `ledger.md`, and `projects.md` exist, and where the link `~/.omp/agent/extensions/rex-turn-state.ts` points, if it exists.
 
-**Neither Rex nor Orca:** tell the user that chief-mate has nowhere to send work, give both download links, and stop. Write no file, even when the user asks for one: chief-mate would then treat the Install as finished.
+**No Rex, Tern, or Orca:** tell the user that chief-mate has nowhere to send work, give all three download links, and stop. Write no file, even when the user asks for one: chief-mate would then treat the Install as finished.
 
-**Rex is installed but `rex` is not on `PATH`:** Rex adds its command to `PATH` only in its own terminals. Ask the user to open this folder in a Rex tab and start omp there, now and every time they use chief-mate with Rex. Stop, unless they want to go on with Orca alone.
+**Rex is installed but `rex` is not on `PATH`:** Rex adds its command to `PATH` only in its own terminals. Ask the user to open this folder in a Rex tab and start omp there, now and every time they use chief-mate with Rex. Stop, unless they want to go on with another backend that was found.
 
-**One of them:** say which one was not found and that chief-mate works without it. Continue.
+**One or two of them:** say which were not found and that chief-mate works without them. Continue.
 
 ## 2. Ask the user
 
@@ -39,24 +40,25 @@ Otherwise ask everything in one form, with the `ask` tool in omp or your own que
 | question | preselect |
 |---|---|
 | Which language should chief-mate and its chats use with you? | Thai |
-| Which backends should it use? Only when both were found. | both |
-| Which one is the default? Only when both were found. | Rex |
+| Which backends should it use? Only when more than one was found. | every one found |
+| Which one is the default? Only when more than one was found. | the first one found of Rex, Tern, Orca |
 | Model and effort for small work: docs, config, one-file fixes | the values in `settings.example.md` when `omp models` lists that model, else a fast model from the list |
 | Model and effort for large work: features, changes across modules | the same, else the strongest model from the list |
 | Folder for Rex worktrees, as an absolute path. Only with Rex. | nothing; show `~/worktrees` as an example |
 | Name of the Rex session that holds Task tabs. Only with Rex. | `chief-mate-tasks` |
+| Folder for Tern worktrees, as an absolute path. It may be the same as the Rex folder. Only with Tern. | nothing; show `~/worktrees` as an example |
 | Which missing prerequisites should I install? Show the exact command for each. | all except the optional one |
 | The extension link points to another clone, `<its path>`. Point it here? That clone then uses this clone's version. Only when that is so, and only with Rex. | no |
 
-Offer only models that `omp models` lists, written as `provider/model`. The worktree folder has no default, so ask again when it is empty.
+Offer only models that `omp models` lists, written as `provider/model`. A worktree folder has no default, so ask again when it is empty.
 
 ## 3. Install what the user approved
 
-Run only the approved commands. When one fails, show its error and go on with the rest. For Rex, Orca, `gh auth login`, and `omp login`, tell the user what to do; they need the user's own hands.
+Run only the approved commands. When one fails, show its error and go on with the rest. For Rex, Tern, Orca, `gh auth login`, and `omp login`, tell the user what to do; they need the user's own hands.
 
 ## 4. Link the omp extension
 
-Only when the user uses Rex. The extension records when a chat's turn ends, which is how chief-mate knows that a Rex chat has finished.
+Only when the user uses Rex. The extension records when a chat's turn ends, which is how chief-mate knows that a Rex chat has finished. Tern needs no extension.
 
 ```sh
 mkdir -p ~/.omp/agent/extensions
@@ -72,11 +74,12 @@ ln -s "$PWD/bin/rex-turn-hook.ts" ~/.omp/agent/extensions/rex-turn-state.ts
 Create `settings.md` last. chief-mate treats the Install as finished when that file exists, so an Install that stops earlier starts again next time.
 
 1. When `ledger.md` is absent, copy `templates/ledger.md`. When `projects.md` is absent, copy `templates/projects.md`.
-2. With Rex, create the worktree folder.
+2. With Rex or Tern, create the worktree folder of each.
 3. When `settings.md` is absent, copy `settings.example.md` to it and fill in every row:
    - `backends` and `default backend`: the user's choice, or the one backend that was found.
    - `rex worktree root`: the absolute path, with `~` expanded. `-` without Rex.
    - `rex session`: the user's choice. `-` without Rex.
+   - `tern worktree root`: the absolute path, with `~` expanded. `-` without Tern.
 
 ## 6. Finish
 
@@ -92,7 +95,7 @@ Do not start any project work in this session.
 
 1. Note the current commit: `old=$(git rev-parse HEAD)`.
 2. Run `git pull --ff-only`. When git refuses, tell the user why, name the files or commits in the way, and stop. Do not stash, reset, merge, or discard anything.
-3. When `settings.example.md` has a setting that `settings.md` lacks, ask about each one with the example's value preselected, and add its row. Change no existing row.
+3. When `settings.example.md` has a setting that `settings.md` lacks, ask about each one with the example's value preselected, and add its row. When `backends` does not list `tern`, set `tern worktree root` to `-` without asking. Change no existing row. To use one more backend, the user asks chief-mate to add it.
 4. With Rex, check the extension link as in step 4 of the Install.
 5. List what changed: `git diff --name-only "$old" HEAD`. When it includes `bin/rex-turn-hook.ts`, tell the user to restart every omp chat in Rex, because running chats keep the old version. When it includes `AGENTS.md` or `.omp/skills/`, tell the user to restart chief-mate.
 6. Report the result in one or two lines.
