@@ -20,7 +20,7 @@ Backends: run `orca` commands only when `<backends>` lists `orca`, and `rex` com
 3. Size each item: **small** (docs, config, a one-file fix, a question) uses `<small model>` and `<small effort>`; **large** (a feature, or a change across modules) uses `<large model>` and `<large effort>`. Below, `<model>` and `<effort>` mean this choice.
 4. One `ask` form for all items in the request: per Task, delivery (`none`, `PR`, `PR+merge`, `PR+merge+deploy`) preselected to the project default, size preselected to your call, and, only when `<backends>` lists both, backend preselected to `<default backend>`; per Side chat, size only. With one backend, use it without asking. Side chats use `<default backend>`.
 5. Add the row of each new project: name, absolute path, orca repo id `-`, default delivery.
-6. An item on Orca needs the project's orca repo id. When the row has `-`: take it from `orca repo list --json` by path, else run `orca repo add --path <path> --json`; write it in the row.
+6. An item on Orca needs the project's orca repo id. When the row has `-`: take it from `orca repo list --json` by path, else run `orca repo add --path <path> --json` (a folder without a git repo: see below); write it in the row.
 7. Slug: 2–4 kebab-case words from the topic.
 
 A project folder without a git repo: put `git init -b main` and an initial commit at the top of the `setup` brief. On Orca, register it with `orca repo add --kind folder` before Project setup and run `orca repo add --kind git` on the same path after it (the id stays the same). Rename a folder only while no chat has its cwd there (`lsof +D <path>`).

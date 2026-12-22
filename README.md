@@ -42,7 +42,7 @@ cd chief-mate
 omp
 ```
 
-Say hello. The agent follows [INSTALL.md](INSTALL.md): it checks your machine, asks a short form, and shows each install command before it runs. When it finishes, restart omp in this folder. With Rex, also restart any other omp chat you want chief-mate to work with.
+With Rex, run these in a Rex tab, because the `rex` command is on `PATH` only there. Say hello. The agent follows [INSTALL.md](INSTALL.md): it checks your machine, asks a short form, and shows each install command before it runs. When it finishes, restart omp in this folder. With Rex, also restart any other omp chat you want chief-mate to work with.
 
 ### Ask another agent to install it
 

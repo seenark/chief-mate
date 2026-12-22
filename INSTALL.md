@@ -12,12 +12,12 @@ Find these out yourself. Do not ask the user, and change nothing yet.
 |---|---|---|
 | git, `jq`, `npm` | `command -v` | `brew install git jq node` |
 | omp 18.11.1 or later | `omp --version` | <https://omp.sh/docs/install> |
-| Rex | `command -v rex`; when absent, look for `/Applications/Rex.app`, whose command may not be on `PATH` | <https://www.superlogical.com/rex/download> |
+| Rex | `command -v rex`; when absent, look for `/Applications/Rex.app` | <https://www.superlogical.com/rex/download> |
 | Orca | `command -v orca` | <https://orca.dev/docs/install>, then register the command under **Settings → General → Orca CLI** |
 | GitHub CLI, signed in | `gh auth status` | `brew install gh`, then the user runs `gh auth login` |
 | beads | `command -v bd` | `npm install -g @beads/bd` |
 | codegraph | `command -v codegraph` | `npm install -g @colbymchenry/codegraph` |
-| stage skills: `grill-with-docs`, `grilling`, `domain-modeling`, `to-spec`, `to-tickets`, `setup-matt-pocock-skills` | each has a `SKILL.md` under `~/.omp/agent/skills/`, `~/.agents/skills/`, or `~/.claude/skills/` | `npx skills@latest add mattpocock/skills -g -a pi -y -s grill-with-docs grilling domain-modeling to-spec to-tickets setup-matt-pocock-skills` |
+| stage skills: `grill-with-docs`, `grilling`, `domain-modeling`, `to-spec`, `to-tickets`, `setup-matt-pocock-skills` | each has a `SKILL.md` under `~/.omp/agent/skills/` or `~/.agents/skills/`; omp does not read `~/.claude/skills/` | `npx skills@latest add mattpocock/skills -g -a pi -y -s grill-with-docs grilling domain-modeling to-spec to-tickets setup-matt-pocock-skills` |
 | `/poteto` | `omp plugin list` shows `@codesook/omp-pstack` | `omp plugin install github:seenark/omp-pstack` |
 | models | `omp models` | the user runs `omp login` |
 | Claude Code, optional: only for Side chats that start with `claude:` | `command -v claude` | <https://code.claude.com/docs> |
@@ -25,6 +25,8 @@ Find these out yourself. Do not ask the user, and change nothing yet.
 Also note whether `settings.md`, `ledger.md`, and `projects.md` exist, and where the link `~/.omp/agent/extensions/rex-turn-state.ts` points, if it exists.
 
 **Neither Rex nor Orca:** tell the user that chief-mate has nowhere to send work, give both download links, and stop. Write no file, even when the user asks for one: chief-mate would then treat the Install as finished.
+
+**Rex is installed but `rex` is not on `PATH`:** Rex adds its command to `PATH` only in its own terminals. Ask the user to open this folder in a Rex tab and start omp there, now and every time they use chief-mate with Rex. Stop, unless they want to go on with Orca alone.
 
 **One of them:** say which one was not found and that chief-mate works without it. Continue.
 
