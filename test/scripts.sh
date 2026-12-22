@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Behaviour tests for the chain and watch scripts, against stub `rex` and `orca`.
+# Behaviour tests for the chain and watch scripts, against stub `rex`, `orca`, and `tern`.
 # usage: test/scripts.sh        (BIN=<dir> tests another copy of bin/)
 set -u
 
@@ -18,14 +18,34 @@ trap 'exit 130' INT TERM
 
 mkdir "$TMP/stubs"
 
-# Both stubs keep their records and switches in $STUB:
+# The stubs keep their records and switches in $STUB:
 #   send.N, target.N  text and addressee of the Nth send attempt
 #   sent_at.N         epoch ms at which the Nth send arrived
 #   fail_send         N: the Nth send fails
 #   auto              present: every turn ends as soon as it starts
 #   gone              present: the chat no longer exists
+#   down              present: Tern is not running
+#   exited            present: the program in the block ended, the tab is still open
+#   blip              present: the next `tern inspect` alone does not list the block
+# The tern stub also keeps the pane's working flag and the omp session file $SESSION.
 cat >"$TMP/stubs/common" <<'EOF'
 now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
+iso() {
+  perl -MPOSIX=strftime -e 'printf "%s.%03dZ\n", strftime("%Y-%m-%dT%H:%M:%S", gmtime($ARGV[0] / 1000)), $ARGV[0] % 1000' "$1"
+}
+# entry <user|stop|toolUse|aborted|crashed|error|session_exit|session_activation> [epoch ms] [text]: add a session line.
+# crashed: the aborted message that omp adds at its next start, after it was killed.
+entry() {
+  local at content='[]'
+  at=$(iso "${2:-$(now_ms)}")
+  [[ -n ${3:-} ]] && content="[{\"type\":\"text\",\"text\":\"$3\"}]"
+  case $1 in
+    session_*) echo "{\"type\":\"custom\",\"customType\":\"$1\",\"timestamp\":\"$at\"}" ;;
+    crashed) echo "{\"type\":\"message\",\"timestamp\":\"$at\",\"message\":{\"role\":\"assistant\",\"content\":[],\"stopReason\":\"aborted\",\"errorMessage\":\"Previous OMP process exited before completing the turn.\"}}" ;;
+    user) echo "{\"type\":\"message\",\"timestamp\":\"$at\",\"message\":{\"role\":\"user\",\"content\":$content}}" ;;
+    *) echo "{\"type\":\"message\",\"timestamp\":\"$at\",\"message\":{\"role\":\"assistant\",\"content\":$content,\"stopReason\":\"$1\"}}" ;;
+  esac >>"$SESSION"
+}
 record_send() { # target text
   n=1
   while [[ -e $STUB/send.$n ]]; do n=$((n + 1)); done
@@ -89,10 +109,51 @@ case $1 in
   *) exit 64 ;;
 esac
 EOF
-chmod +x "$TMP/stubs/orca" "$TMP/stubs/rex"
+# tern inspect --json --window "" | send --window "" <block> paste <text> | send --window "" <block> keys enter
+cat >"$TMP/stubs/tern" <<'EOF'
+#!/usr/bin/env bash
+. "$(dirname "$0")/common"
+case $1 in
+  inspect) [[ $# == 4 && $2 == --json && $3 == --window && -z $4 ]] || exit 64 ;;
+  send) [[ $# == 6 && $2 == --window && -z $3 ]] || exit 64 ;;
+  *) exit 64 ;;
+esac
+[[ $1 == inspect ]] && echo poll >>"$STUB/polls"
+[[ -e $STUB/down ]] && { echo "no Tern is running" >&2; exit 1; }
+if [[ $1 == inspect ]]; then
+  if [[ -e $STUB/gone || -e $STUB/blip ]]; then
+    rm -f "$STUB/blip"
+    echo '{"panes":[]}'
+    exit 0
+  fi
+  working=$(cat "$STUB/working" 2>/dev/null || echo false)
+  file=null
+  [[ -e $SESSION ]] && file="\"$SESSION\""
+  exited=null
+  [[ -e $STUB/exited ]] && exited=1
+  echo "{\"panes\":[{\"pane\":7,\"exited\":$exited,\"working\":$working,\"omp_session_file\":$file}]}"
+  exit 0
+fi
+case $5 in
+  paste)
+    record_send "$4" "$6" || { echo "no block is called $4" >&2; exit 1; }
+    ;;
+  keys)
+    echo "$4 $6" >>"$STUB/keys"
+    echo true >"$STUB/working"
+    entry user
+    if [[ -e $STUB/auto ]]; then
+      entry stop $(($(now_ms) + 1))
+      echo false >"$STUB/working"
+    fi
+    ;;
+  *) exit 64 ;;
+esac
+EOF
+chmod +x "$TMP/stubs/orca" "$TMP/stubs/rex" "$TMP/stubs/tern"
 export PATH="$TMP/stubs:$PATH"
 
-now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
+. "$TMP/stubs/common"
 fail() { echo "  $*"; return 1; }
 sends() { local n=0; while [[ -e $STUB/send.$((n + 1)) ]]; do n=$((n + 1)); done; echo "$n"; }
 polls() { if [[ -e $STUB/polls ]]; then grep -c . "$STUB/polls"; else echo 0; fi; }
@@ -129,7 +190,7 @@ start_chain() {
   if [[ $BACKEND == orca ]]; then
     start "$BIN/chain.sh" chat-1 "$STUB/msg1" "$STUB/msg2" "$STUB/msg3"
   else
-    POLL_SECS=0.05 start "$BIN/rex-chain.sh" chat-1 "$STUB/msg1" "$STUB/msg2" "$STUB/msg3"
+    POLL_SECS=0.05 start "$BIN/$BACKEND-chain.sh" "$CHAT" "$STUB/msg1" "$STUB/msg2" "$STUB/msg3"
   fi
 }
 
@@ -137,7 +198,7 @@ start_watch() { # since-ms
   if [[ $BACKEND == orca ]]; then
     SINCE_MS=$1 POLL_SECS=0.05 start "$BIN/watch.sh" chat-1
   else
-    SINCE_MS=$1 POLL_SECS=0.05 start "$BIN/rex-watch.sh" chat-1
+    SINCE_MS=$1 POLL_SECS=0.05 start "$BIN/$BACKEND-watch.sh" "$CHAT"
   fi
 }
 
@@ -145,6 +206,15 @@ start_watch() { # since-ms
 set_turn() {
   if [[ $BACKEND == orca ]]; then
     echo "{\"ok\":true,\"result\":{\"agents\":[{\"orcaSessionId\":\"chat-1\",\"state\":\"$1\",\"updatedAt\":$2}]}}" >"$STUB/agents.json"
+  elif [[ $BACKEND == tern ]]; then
+    : >"$SESSION"
+    if [[ $1 == working ]]; then
+      entry toolUse "$2"
+      echo true >"$STUB/working"
+    else
+      entry stop "$2"
+      echo false >"$STUB/working"
+    fi
   else
     echo "$1 $2" >"$HOME/.local/state/rex-turns/chat-1.new"
     mv "$HOME/.local/state/rex-turns/chat-1.new" "$HOME/.local/state/rex-turns/chat-1"
@@ -155,10 +225,21 @@ set_turn() {
 end_turn() {
   if [[ $BACKEND == orca ]]; then
     : >"$STUB/ended.req-$1"
+  elif [[ $BACKEND == tern ]]; then
+    turn_ends stop
   else
     sleep 0.01 # a turn cannot end in the same millisecond as its send
     set_turn idle "$(now_ms)"
   fi
+}
+
+# turn_ends <entry>...: the tern chat adds these entries to its session, then stops working.
+turn_ends() {
+  local kind
+  sleep 0.01 # a turn cannot end in the same millisecond as its send
+  echo true >"$STUB/working"
+  for kind in "$@"; do entry "$kind"; done
+  echo false >"$STUB/working"
 }
 
 sent_or_polled() { (($(sends) > $1 || $(polls) >= $2)); }
@@ -174,7 +255,7 @@ hold_turn() {
 
 case_order() {
   local n target ended
-  [[ $BACKEND == rex ]] && set_turn idle 1000 # left over from an earlier turn
+  [[ $BACKEND != orca ]] && set_turn idle 1000 # left over from an earlier turn
   start_chain
   for n in 1 2; do
     hold_turn "$n" || return 1
@@ -184,14 +265,14 @@ case_order() {
   finish || return 1
   ((RC == 0)) || { fail "exit $RC"; return 1; }
   (($(sends) == 3)) || { fail "expected 3 sends, got $(sends)"; return 1; }
-  target=chat-1
+  target=$CHAT
   [[ $BACKEND == orca ]] && target=orca_session_id:chat-1
   for n in 1 2 3; do
     [[ $(sed 's/ *$//' "$STUB/send.$n") == "message $n" ]] || { fail "send $n carried '$(cat "$STUB/send.$n")'"; return 1; }
     [[ $(cat "$STUB/target.$n") == "$target" ]] || { fail "send $n went to $(cat "$STUB/target.$n")"; return 1; }
   done
-  if [[ $BACKEND == rex ]]; then
-    [[ $(cat "$STUB/keys") == $'chat-1 enter\nchat-1 enter\nchat-1 enter' ]] || { fail "expected one enter per message"; return 1; }
+  if [[ $BACKEND != orca ]]; then
+    [[ $(cat "$STUB/keys") == "$CHAT enter"$'\n'"$CHAT enter"$'\n'"$CHAT enter" ]] || { fail "expected one enter per message"; return 1; }
   fi
   ENDED=$ended
 }
@@ -234,7 +315,7 @@ case_watch_since() {
   start_watch "$since"
   finish || return 1
   ((RC == 0)) || { fail "exit $RC"; return 1; }
-  [[ $(last_line) == "chat-1 idle" ]] || { fail "turn ended after SINCE_MS, printed '$(last_line)'"; return 1; }
+  [[ $(last_line) == "$CHAT idle" ]] || { fail "turn ended after SINCE_MS, printed '$(last_line)'"; return 1; }
 
   rm -f "$STUB/polls"
   set_turn idle $((since - 1000))
@@ -253,7 +334,7 @@ case_watch_missing() {
   start_watch "$(now_ms)"
   finish || return 1
   ((RC == 0)) || { fail "exit $RC"; return 1; }
-  [[ $(last_line) == "chat-1 missing" ]] || fail "printed '$(last_line)'"
+  [[ $(last_line) == "$CHAT missing" ]] || fail "printed '$(last_line)'"
 }
 
 case_wait_timeout() {
@@ -277,12 +358,219 @@ case_multiline() {
     fail "sent '$(cat "$STUB/send.1")'"
 }
 
+# chain_stops: the chain fails on the turn of message 1, names it, and sends nothing more.
+chain_stops() {
+  finish || return 1
+  ((RC != 0)) || { fail "exit 0"; return 1; }
+  (($(sends) == 1)) || { fail "expected 1 send, got $(sends)"; return 1; }
+  [[ $(grep -c '' "$STUB/stderr") == 1 && $(cat "$STUB/stderr") == *"$STUB/msg1"* ]] ||
+    fail "stderr is not one line that names the message"
+}
+
+# watch_prints <state>: the started watch exits 0 with that state.
+watch_prints() {
+  finish || return 1
+  ((RC == 0)) || { fail "exit $RC"; return 1; }
+  [[ $(last_line) == "$CHAT $1" ]] || fail "printed '$(last_line)', expected $1"
+}
+
+# keeps_waiting <why>: after several more checks the command still runs and has printed nothing.
+keeps_waiting() {
+  wait_until sent_or_polled 1000000 $(($(polls) + 4)) || { fail "$1: stopped checking"; return 1; }
+  running || { fail "$1: exited, printed '$(last_line)'"; return 1; }
+  [[ ! -s $STUB/stdout ]] || fail "$1: printed '$(last_line)'"
+}
+
+chain_finishes() {
+  finish || return 1
+  ((RC == 0)) || { fail "exit $RC"; return 1; }
+  (($(sends) == 3)) || fail "expected 3 sends, got $(sends)"
+}
+
+case_tern_multiline() {
+  printf 'alpha\nbeta\ngamma\n' >"$STUB/multi"
+  POLL_SECS=0.05 start "$BIN/tern-chain.sh" "$CHAT" "$STUB/multi"
+  finish || return 1
+  ((RC == 0)) || { fail "exit $RC"; return 1; }
+  (($(sends) == 1)) || { fail "expected 1 send, got $(sends)"; return 1; }
+  [[ $(cat "$STUB/send.1") == $'alpha\nbeta\ngamma' ]] || { fail "sent '$(cat "$STUB/send.1")'"; return 1; }
+  [[ $(cat "$STUB/keys") == "$CHAT enter" ]] || fail "expected one separate enter"
+}
+
+case_tern_esc_chain() {
+  start_chain
+  hold_turn 1 || return 1
+  turn_ends aborted
+  chain_stops
+}
+
+case_tern_restart_chain() {
+  start_chain
+  hold_turn 1 || return 1
+  turn_ends toolUse session_exit aborted session_activation stop
+  chain_stops
+}
+
+case_tern_error_chain() {
+  start_chain
+  hold_turn 1 || return 1
+  turn_ends error
+  chain_stops
+}
+
+case_tern_form() {
+  start_chain
+  hold_turn 1 || return 1
+  entry toolUse
+  hold_turn 1 || return 1
+  entry error # omp retries it by itself, so the chat still works
+  hold_turn 1 || return 1
+  : >"$STUB/auto"
+  turn_ends stop
+  chain_finishes
+}
+
+case_tern_down() {
+  local since
+  start_chain
+  hold_turn 1 || return 1
+  : >"$STUB/down"
+  : >"$STUB/auto"
+  turn_ends stop
+  keeps_waiting "chain, Tern down" || return 1
+  (($(sends) == 1)) || { fail "sent while Tern was down"; return 1; }
+  rm "$STUB/down"
+  chain_finishes || return 1
+
+  since=$(now_ms)
+  set_turn idle $((since + 1))
+  : >"$STUB/down"
+  start_watch "$since"
+  keeps_waiting "watch, Tern down" || return 1
+  rm "$STUB/down"
+  watch_prints idle
+}
+
+case_tern_blip() {
+  local since
+  since=$(now_ms)
+  set_turn working $((since + 1))
+  : >"$STUB/blip"
+  start_watch "$since"
+  keeps_waiting "block absent once" || return 1
+  turn_ends stop
+  watch_prints idle || return 1
+
+  start_chain
+  hold_turn 1 || return 1
+  : >"$STUB/blip"
+  hold_turn 1 || return 1
+  : >"$STUB/auto"
+  turn_ends stop
+  chain_finishes
+}
+
+case_tern_resumed() {
+  local since
+  since=$(now_ms)
+  set_turn working $((since + 1))
+  start_watch "$since"
+  turn_ends session_exit aborted
+  keeps_waiting "interrupted, not yet resumed" || return 1
+  echo true >"$STUB/working"
+  entry session_activation
+  keeps_waiting "resumed turn still open" || return 1
+  turn_ends stop
+  watch_prints resumed || return 1
+
+  turn_ends user stop # the user went on after the restart
+  start_watch "$since"
+  watch_prints idle
+}
+
+case_tern_crash() {
+  local since
+  since=$(now_ms)
+  set_turn working $((since + 1))
+  start_watch "$since"
+  turn_ends session_activation crashed
+  keeps_waiting "crashed, not yet resumed" || return 1
+  turn_ends stop
+  watch_prints resumed
+}
+
+case_tern_program_ended() {
+  local since
+  since=$(now_ms)
+  set_turn working $((since + 1))
+  : >"$STUB/exited"
+  start_watch "$since"
+  watch_prints missing
+}
+
+case_tern_esc_watch() {
+  local since
+  since=$(now_ms)
+  set_turn working $((since + 1))
+  turn_ends aborted
+  start_watch "$since"
+  watch_prints stopped || return 1
+
+  turn_ends user stop # the user steered the chat
+  start_watch "$since"
+  watch_prints idle
+}
+
+case_tern_exit_after_stop() {
+  start_chain
+  hold_turn 1 || return 1
+  : >"$STUB/auto"
+  turn_ends stop session_exit
+  chain_finishes || return 1
+  start_watch 0
+  watch_prints idle
+}
+
+case_tern_last_reply() {
+  local out
+  entry stop "" "older reply"
+  entry stop "" "last reply"
+  entry aborted
+  entry toolUse "" " "
+  printf '{"type":"message","message":{"role":"assistant","content":[{"type":"te' >>"$SESSION"
+  : >"$STUB/down"
+  out=$("$BIN/tern-last-reply.sh" sess-1 2>"$STUB/stderr") || { fail "exit $?"; return 1; }
+  [[ $out == "last reply" ]] || { fail "printed '$out'"; return 1; }
+  if "$BIN/tern-last-reply.sh" no-such-session >/dev/null 2>&1; then fail "exit 0 without a session file"; fi
+}
+
+case_tern_error_watch() {
+  local since
+  since=$(now_ms)
+  set_turn working $((since + 1))
+  turn_ends error
+  start_watch "$since"
+  watch_prints stopped
+}
+
+case_tern_partial_line() {
+  local since
+  since=$(now_ms)
+  set_turn idle $((since + 1))
+  printf '{"type":"message","message":{"role":"assistant","conte' >>"$SESSION"
+  start_watch "$since"
+  watch_prints idle
+}
+
 run() { # backend case-function title
   local name="$1: $3" log
   BACKEND=$1
+  CHAT=chat-1
+  [[ $1 == tern ]] && CHAT=7
   export STUB="$TMP/$1-$2"
   export HOME="$STUB/home"
-  mkdir -p "$HOME/.local/state/rex-turns"
+  export SESSION="$HOME/.omp/agent/sessions/-proj-/2026-01-01T00-00-00-000Z_sess-1.jsonl"
+  mkdir -p "$HOME/.local/state/rex-turns" "${SESSION%/*}"
   log=$STUB/log
   if "$2" >"$log"; then
     echo "PASS $name"
@@ -300,7 +588,7 @@ run() { # backend case-function title
   fi
 }
 
-for backend in orca rex; do
+for backend in orca rex tern; do
   run "$backend" case_order "1 sends in order, each after the previous turn ended"
   run "$backend" case_last_line "2 last output line"
   run "$backend" case_failed_send "3 failed send stops the chain"
@@ -309,8 +597,24 @@ for backend in orca rex; do
   run "$backend" case_watch_missing "6 watch reports a missing chat"
   if [[ $backend == orca ]]; then
     run orca case_wait_timeout "7 wait timeout keeps waiting"
-  else
+  elif [[ $backend == rex ]]; then
     run rex case_multiline "7 multi-line message is sent as one line"
+  else
+    run tern case_tern_multiline "7 multi-line message arrives with its line breaks"
+    run tern case_tern_esc_chain "8 Esc stops the chain"
+    run tern case_tern_restart_chain "9 restart mid turn stops the chain"
+    run tern case_tern_error_chain "10 error stops the chain"
+    run tern case_tern_form "11 a chat waiting in a form keeps the chain waiting"
+    run tern case_tern_down "12 Tern not running keeps chain and watch waiting"
+    run tern case_tern_blip "13 block absent once is not missing"
+    run tern case_tern_resumed "14 watch prints resumed once the resumed turn ended"
+    run tern case_tern_esc_watch "15 watch prints stopped after Esc"
+    run tern case_tern_exit_after_stop "16 exit after a clean stop is no interruption"
+    run tern case_tern_last_reply "17 last reply while Tern is not running"
+    run tern case_tern_error_watch "18 watch prints stopped after an error"
+    run tern case_tern_partial_line "19 half-written last line"
+    run tern case_tern_crash "20 watch prints resumed after a crash without an exit entry"
+    run tern case_tern_program_ended "21 a tab whose program ended is missing"
   fi
 done
 
