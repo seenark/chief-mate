@@ -6,7 +6,7 @@
 set -u
 . "$(dirname "$0")/tern-lib.sh"
 since=${SINCE_MS:-$(now_ms)}
-gone=() # by argument position: 1 when the last check did not list the block
+previous=()
 report() { echo "$1 $2"; exit 0; }
 while :; do
   i=0
@@ -16,9 +16,11 @@ while :; do
     case $state in
       clean | steered) report "$id" idle ;;
       resumed | stopped) report "$id" "$state" ;;
-      gone) [[ ${gone[i]:-0} == 0 ]] || report "$id" missing ;;
+      # Both can be brief while Tern restores its chats, so they count when seen twice in a row.
+      gone) [[ ${previous[i]:-} == gone ]] && report "$id" missing ;;
+      stalled) [[ ${previous[i]:-} == stalled ]] && report "$id" stopped ;;
     esac
-    if [[ $state == gone ]]; then gone[i]=1; else gone[i]=0; fi
+    previous[i]=$state
   done
   sleep "${POLL_SECS:-120}"
 done

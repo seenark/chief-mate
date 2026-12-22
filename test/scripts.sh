@@ -25,6 +25,7 @@ mkdir "$TMP/stubs"
 #   auto              present: every turn ends as soon as it starts
 #   gone              present: the chat no longer exists
 #   down              present: Tern is not running
+#   slow              present: the chat has not taken up the sent message yet
 #   exited            present: the program in the block ended, the tab is still open
 #   blip              present: the next `tern inspect` alone does not list the block
 # The tern stub also keeps the pane's working flag and the omp session file $SESSION.
@@ -33,14 +34,14 @@ now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
 iso() {
   perl -MPOSIX=strftime -e 'printf "%s.%03dZ\n", strftime("%Y-%m-%dT%H:%M:%S", gmtime($ARGV[0] / 1000)), $ARGV[0] % 1000' "$1"
 }
-# entry <user|stop|toolUse|aborted|crashed|error|session_exit|session_activation> [epoch ms] [text]: add a session line.
+# entry <user|skill-prompt|stop|toolUse|aborted|crashed|error|session_exit|session_activation|subagent_reactivation> [epoch ms] [text]: add a session line.
 # crashed: the aborted message that omp adds at its next start, after it was killed.
 entry() {
   local at content='[]'
   at=$(iso "${2:-$(now_ms)}")
   [[ -n ${3:-} ]] && content="[{\"type\":\"text\",\"text\":\"$3\"}]"
   case $1 in
-    session_*) echo "{\"type\":\"custom\",\"customType\":\"$1\",\"timestamp\":\"$at\"}" ;;
+    skill-prompt | session_* | subagent_*) echo "{\"type\":\"custom\",\"customType\":\"$1\",\"timestamp\":\"$at\"}" ;;
     crashed) echo "{\"type\":\"message\",\"timestamp\":\"$at\",\"message\":{\"role\":\"assistant\",\"content\":[],\"stopReason\":\"aborted\",\"errorMessage\":\"Previous OMP process exited before completing the turn.\"}}" ;;
     user) echo "{\"type\":\"message\",\"timestamp\":\"$at\",\"message\":{\"role\":\"user\",\"content\":$content}}" ;;
     *) echo "{\"type\":\"message\",\"timestamp\":\"$at\",\"message\":{\"role\":\"assistant\",\"content\":$content,\"stopReason\":\"$1\"}}" ;;
@@ -140,6 +141,7 @@ case $5 in
     ;;
   keys)
     echo "$4 $6" >>"$STUB/keys"
+    [[ -e $STUB/slow ]] && exit 0
     echo true >"$STUB/working"
     entry user
     if [[ -e $STUB/auto ]]; then
@@ -499,6 +501,53 @@ case_tern_crash() {
   watch_prints resumed
 }
 
+case_tern_new_message() {
+  local since
+  since=$(now_ms)
+  set_turn idle $((since + 1))
+  entry skill-prompt
+  start_watch "$since"
+  keeps_waiting "message not answered yet" || return 1
+  turn_ends stop
+  watch_prints idle
+}
+
+case_tern_lost_jobs() {
+  local since
+  set_turn idle "$(now_ms)"
+  sleep 0.01
+  since=$(now_ms)
+  sleep 0.01
+  turn_ends session_exit session_activation subagent_reactivation
+  start_watch "$since"
+  keeps_waiting "subagents came back" || return 1
+  turn_ends stop
+  watch_prints idle || return 1
+
+  sleep 0.01
+  since=$(now_ms)
+  start_watch "$since"
+  keeps_waiting "background job runs" || return 1
+  turn_ends session_exit session_activation
+  watch_prints stopped || return 1
+
+  sleep 0.01
+  start_watch "$(now_ms)" # the restart came before this watch
+  watch_prints stopped
+}
+
+case_tern_send_after_restart() {
+  turn_ends stop session_exit session_activation
+  sleep 0.01
+  : >"$STUB/slow"
+  start_chain
+  hold_turn 1 || return 1
+  rm "$STUB/slow"
+  : >"$STUB/auto"
+  turn_ends user stop
+  chain_finishes
+}
+
 case_tern_program_ended() {
   local since
   since=$(now_ms)
@@ -615,6 +664,9 @@ for backend in orca rex tern; do
     run tern case_tern_partial_line "19 half-written last line"
     run tern case_tern_crash "20 watch prints resumed after a crash without an exit entry"
     run tern case_tern_program_ended "21 a tab whose program ended is missing"
+    run tern case_tern_new_message "22 an unanswered skill message keeps watch waiting"
+    run tern case_tern_lost_jobs "23 watch prints stopped when a restart ended background jobs"
+    run tern case_tern_send_after_restart "24 chain goes on in a chat that a restart brought back"
   fi
 done
 

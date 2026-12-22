@@ -29,7 +29,8 @@ for f in "$@"; do
         ((gone == 0)) || die "block $id vanished after $f"
         gone=1
         ;;
-      open | unknown) gone=0 ;;
+      # After a restart the chat stays stalled until omp records the new message.
+      open | unknown | stalled) gone=0 ;;
       stopped) die "turn of $f in block $id did not end with stop" ;;
       *) die "turn of $f in block $id was interrupted" ;;
     esac

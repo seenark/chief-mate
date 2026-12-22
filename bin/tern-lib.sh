@@ -6,11 +6,12 @@ now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
 # chat_state <block-id> <since epoch ms>: print one state.
 #   unknown  Tern did not answer
 #   gone     Tern does not list the block, or its program ended
-#   open     no turn has ended after <since>
+#   open     no turn has ended after <since>, or a newer one is running
 #   clean    the turn ended with stop
 #   steered  as clean, after an interruption and a new message from the user
-#   resumed  as clean, after a Tern restart interrupted it
-#   exited   a Tern restart interrupted the turn; omp may still continue it
+#   resumed  as clean, after a Tern restart or crash interrupted it
+#   exited   a Tern restart or crash interrupted the turn; omp may still continue it
+#   stalled  a restart ended the background jobs the idle chat waited for; only subagents come back
 #   stopped  Esc, an error, or any other stop reason
 chat_state() {
   local panes pane working file
@@ -25,16 +26,19 @@ chat_state() {
   working=${pane%% *}
   file=${pane#* }
   [[ $working == false && -f $file ]] || { echo open; return; }
-  # The grep skips long lines that cannot matter; `fromjson?` skips a half-written last line.
-  { LC_ALL=C grep -E '"role":"(assistant|user)"|"customType":"(session_exit|skill-prompt)"' "$file" || true; } |
+  # `fromjson?` skips a half-written last line.
+  { LC_ALL=C grep -E '"role":"(assistant|user)"|"customType":"(session_exit|session_activation|subagent_reactivation|skill-prompt)"' "$file" || true; } |
     jq -Rrn --argjson since "$2" '
       # Session timestamps are fixed-width ISO 8601, so they compare as strings.
       (($since / 1000 | floor | todate)[0:19] + "." + ($since % 1000 + 1000 | tostring)[1:] + "Z") as $from
       | reduce (inputs | fromjson?) as $e ({};
           if $e.customType == "session_exit" then
             .exit = true | if .open and $e.timestamp > $from then .restarted = true else . end
+          elif $e.customType == "session_activation" then
+            .stalled = (.open == false)
+          elif $e.customType == "subagent_reactivation" then .stalled = false
           elif $e.customType == "skill-prompt" or $e.message.role == "user" then
-            .open = true | .pending = true | .exit = false
+            .open = true | .unanswered = true | .exit = false | .stalled = false
             | if .restarted then .restarted = false | .escaped = true else . end
           elif $e.message.role == "assistant" then
             $e.message.stopReason as $reason
@@ -44,10 +48,10 @@ chat_state() {
                 .last = {reason: $reason, by_exit: $by_exit}
                 | if $by_exit then .restarted = true elif $reason == "aborted" then .escaped = true else . end
               else . end
-            | .open = ($reason == "toolUse") | .pending = false | .exit = false
+            | .open = ($reason == "toolUse") | .unanswered = false | .exit = false | .stalled = false
           else . end)
-      # A message after the last answer is a new turn that began after `working` was read.
-      | if .last == null or .pending or .last.reason == "toolUse" then "open"
+      | if .last == null and .stalled then "stalled"
+        elif .last == null or .unanswered or .last.reason == "toolUse" then "open"
         elif .last.by_exit then "exited"
         elif .last.reason != "stop" then "stopped"
         elif .restarted then "resumed"
