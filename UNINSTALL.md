@@ -4,7 +4,7 @@ Instructions for the agent that removes chief-mate. Work in the clone's root fol
 
 ## 1. Check for unfinished Tasks
 
-Read `ledger.md`. When any row has a status other than `reported`, stop here and remove nothing. Name those Tasks with their status, and tell the user to finish them or tear them down first.
+Read `ledger.md`. When any row has a status other than `reported`, stop here and remove nothing. Name those Tasks with their status, and tell the user to finish them, or to ask chief-mate to abandon and tear them down, first.
 
 Rows with status `reported` still have a worktree. Keep them for the report in step 4, with the path from the `worktree id` column.
 

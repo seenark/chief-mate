@@ -71,9 +71,9 @@ The user says grill is done for a Task:
 
 The user asks to clean up:
 
-1. For each `reported` row, read-only: `git -C <worktree path> status --porcelain` (dirty or clean).
+1. For each `reported` row, and each unfinished row that the user names as abandoned, read-only: `git -C <worktree path> status --porcelain` (dirty or clean).
 2. One `ask` checkbox form listing them, clean ones preselected, dirty ones marked with their tab.
-3. Per chosen row: `orca worktree rm --worktree "id:<worktree id>" --delete-branch --json`, never `--force`. Orca deletes the branch only when it proves it merged. Delete the ledger row; report removed, kept branches, and refusals.
+3. Per chosen row: `orca worktree rm --worktree "id:<worktree id>" --delete-branch --json`, never `--force`. Orca deletes the branch only when it proves it merged. Delete the ledger row; report removed, kept branches, and refusals. A `setup` row has no worktree: only delete the row.
 
 ## Messages
 
