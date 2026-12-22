@@ -24,7 +24,7 @@ Find these out yourself. Do not ask the user, and change nothing yet.
 
 Also note whether `settings.md`, `ledger.md`, and `projects.md` exist, and where the link `~/.omp/agent/extensions/rex-turn-state.ts` points, if it exists.
 
-**Neither Rex nor Orca:** tell the user that chief-mate has nowhere to send work, give both download links, and stop. Write no file.
+**Neither Rex nor Orca:** tell the user that chief-mate has nowhere to send work, give both download links, and stop. Write no file, even when the user asks for one: chief-mate would then treat the Install as finished.
 
 **One of them:** say which one was not found and that chief-mate works without it. Continue.
 
