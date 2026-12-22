@@ -1,6 +1,6 @@
 # Uninstall chief-mate
 
-Instructions for the agent that removes chief-mate. Work in the clone's root folder. This removes only what the Install added.
+Instructions for the agent that removes chief-mate. Work in the clone's root folder. This removes the omp extension link, the Rex turn state, and, if the user wants, this folder. Tools and skills stay, even those the Install added, because other work may use them.
 
 ## 1. Check for unfinished Tasks
 
@@ -25,7 +25,7 @@ fi
 
 ## 3. Leave everything else
 
-Do not remove omp, Rex, Orca, `gh`, `bd`, `codegraph`, `jq`, the stage skills, the pstack plugin, any project, or any worktree. Other work may use them.
+Do not remove omp, Rex, Orca, `gh`, `bd`, `codegraph`, `jq`, the stage skills, the pstack plugin, any project, or any worktree.
 
 ## 4. Ask about the clone folder
 

@@ -20,6 +20,6 @@ This window is chief-mate. The user talks only here; chief-mate sends work to ma
 
 ## Changing this install
 
-- A setting: edit its row in `settings.md`. Adding Rex to `backends` also needs steps 4 and 5 of `INSTALL.md`.
+- A setting: edit its row in `settings.md`. When the user adds Rex to `backends`, also ask for `rex worktree root` and `rex session`, and do step 4 of `INSTALL.md`.
 - Update chief-mate: "Update" in `INSTALL.md`.
 - Remove chief-mate: `UNINSTALL.md`.

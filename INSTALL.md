@@ -10,7 +10,7 @@ Find these out yourself. Do not ask the user, and change nothing yet.
 
 | check | how | where it comes from |
 |---|---|---|
-| git, `jq` | `command -v` | `brew install git jq` |
+| git, `jq`, `npm` | `command -v` | `brew install git jq node` |
 | omp 18.11.1 or later | `omp --version` | <https://omp.sh/docs/install> |
 | Rex | `command -v rex`; when absent, look for `/Applications/Rex.app`, whose command may not be on `PATH` | <https://www.superlogical.com/rex/download> |
 | Orca | `command -v orca` | <https://orca.dev/docs/install>, then register the command under **Settings → General → Orca CLI** |
@@ -20,6 +20,7 @@ Find these out yourself. Do not ask the user, and change nothing yet.
 | stage skills: `grill-with-docs`, `grilling`, `domain-modeling`, `to-spec`, `to-tickets`, `setup-matt-pocock-skills` | each has a `SKILL.md` under `~/.omp/agent/skills/`, `~/.agents/skills/`, or `~/.claude/skills/` | `npx skills@latest add mattpocock/skills -g -a pi -y -s grill-with-docs grilling domain-modeling to-spec to-tickets setup-matt-pocock-skills` |
 | `/poteto` | `omp plugin list` shows `@codesook/omp-pstack` | `omp plugin install github:seenark/omp-pstack` |
 | models | `omp models` | the user runs `omp login` |
+| Claude Code, optional: only for Side chats that start with `claude:` | `command -v claude` | <https://code.claude.com/docs> |
 
 Also note whether `settings.md`, `ledger.md`, and `projects.md` exist, and where the link `~/.omp/agent/extensions/rex-turn-state.ts` points, if it exists.
 
@@ -42,7 +43,7 @@ Otherwise ask everything in one form, with the `ask` tool in omp or your own que
 | Model and effort for large work: features, changes across modules | the same, else the strongest model from the list |
 | Folder for Rex worktrees, as an absolute path. Only with Rex. | nothing; show `~/worktrees` as an example |
 | Name of the Rex session that holds Task tabs. Only with Rex. | `chief-mate-tasks` |
-| Which missing prerequisites should I install? Show the exact command for each. | all |
+| Which missing prerequisites should I install? Show the exact command for each. | all except the optional one |
 | The extension link points to another clone, `<its path>`. Point it here? That clone then uses this clone's version. Only when that is so, and only with Rex. | no |
 
 Offer only models that `omp models` lists, written as `provider/model`. The worktree folder has no default, so ask again when it is empty.
@@ -51,14 +52,9 @@ Offer only models that `omp models` lists, written as `provider/model`. The work
 
 Run only the approved commands. When one fails, show its error and go on with the rest. For Rex, Orca, `gh auth login`, and `omp login`, tell the user what to do; they need the user's own hands.
 
-## 4. Create the personal files
+## 4. Link the omp extension
 
-1. When `settings.md` is absent, copy `settings.example.md` to it and fill in the answers. Write the worktree folder as an absolute path with `~` expanded, and create that folder. Without Rex, set `rex worktree root` and `rex session` to `-`.
-2. When `ledger.md` is absent, copy `templates/ledger.md`. When `projects.md` is absent, copy `templates/projects.md`.
-
-## 5. Link the omp extension
-
-Only when `backends` lists `rex`. The extension records when a chat's turn ends, which is how chief-mate knows that a Rex chat has finished.
+Only when the user uses Rex. The extension records when a chat's turn ends, which is how chief-mate knows that a Rex chat has finished.
 
 ```sh
 mkdir -p ~/.omp/agent/extensions
@@ -68,6 +64,17 @@ ln -s "$PWD/bin/rex-turn-hook.ts" ~/.omp/agent/extensions/rex-turn-state.ts
 - The link already points to this clone: leave it.
 - It points to a file that no longer exists: replace it with `ln -sfn`.
 - It points to another clone: replace it with `ln -sfn` only when the user said yes. When they said no, leave it; Rex turn state works through that clone's copy.
+
+## 5. Create the personal files
+
+Create `settings.md` last. chief-mate treats the Install as finished when that file exists, so an Install that stops earlier starts again next time.
+
+1. When `ledger.md` is absent, copy `templates/ledger.md`. When `projects.md` is absent, copy `templates/projects.md`.
+2. With Rex, create the worktree folder.
+3. When `settings.md` is absent, copy `settings.example.md` to it and fill in every row:
+   - `backends` and `default backend`: the user's choice, or the one backend that was found.
+   - `rex worktree root`: the absolute path, with `~` expanded. `-` without Rex.
+   - `rex session`: the user's choice. `-` without Rex.
 
 ## 6. Finish
 
@@ -84,6 +91,6 @@ Do not start any project work in this session.
 1. Note the current commit: `old=$(git rev-parse HEAD)`.
 2. Run `git pull --ff-only`. When git refuses, tell the user why, name the files or commits in the way, and stop. Do not stash, reset, merge, or discard anything.
 3. When `settings.example.md` has a setting that `settings.md` lacks, ask about each one with the example's value preselected, and add its row. Change no existing row.
-4. With Rex, check the extension link as in step 5 of the Install.
+4. With Rex, check the extension link as in step 4 of the Install.
 5. List what changed: `git diff --name-only "$old" HEAD`. When it includes `bin/rex-turn-hook.ts`, tell the user to restart every omp chat in Rex, because running chats keep the old version. When it includes `AGENTS.md` or `.omp/skills/`, tell the user to restart chief-mate.
 6. Report the result in one or two lines.
