@@ -73,7 +73,7 @@ The user asks to clean up:
 
 1. For each `reported` row, and each unfinished row that the user names as abandoned, read-only: `git -C <worktree path> status --porcelain` (dirty or clean).
 2. One `ask` checkbox form listing them, clean ones preselected, dirty ones marked with their tab.
-3. Per chosen row: `orca worktree rm --worktree "id:<worktree id>" --delete-branch --json`, never `--force`. Orca deletes the branch only when it proves it merged. Delete the ledger row; report removed, kept branches, and refusals. A `setup` row has no worktree: only delete the row.
+3. Per chosen row: `orca worktree rm --worktree "id:<worktree id>" --delete-branch --json`, never `--force`. Orca deletes the branch only when it proves it merged. Delete the ledger row only when the worktree is gone; report removed, kept branches, and refusals with their reason. A `setup` row has no worktree: only delete the row.
 
 ## Messages
 
@@ -123,7 +123,7 @@ Every `rex` command on a chat's block passes `-s <block id>`: the block lives in
 | watch (2.4, 5) | `bin/watch.sh` | `SINCE_MS=<send or launch time> bin/rex-watch.sh <block id>...`; prints `<block id> idle` or `missing` |
 | read last reply (2.5, 5 Report) | `orca agent read` | `rex capture -s <block id> -b <block id> --trim --unwrap \| tail -n 80`; `missing`: Reopen, then capture |
 | Side chat (6) | `orca agent launch` | Launch `<repo path>` `"<project> · side"` `<model>` `<effort>` `"$(cat <brief>)"`; for `claude:`, the command after `--` is `claude --model opus "$(cat <brief>)"` |
-| Teardown (7.3) | `orca worktree rm` | `rex block close -s <block id> <block id>`; `rm -f ~/.local/state/rex-turns/<block id>`; `git -C <repo path> worktree remove <worktree path>` (never `--force`); branch: below |
+| Teardown (7.3) | `orca worktree rm` | `git -C <repo path> worktree remove <worktree path>` first (never `--force`); when git refuses, stop here and keep the chat and the row. Then `rex block close -s <block id> <block id>`; `rm -f ~/.local/state/rex-turns/<block id>`; branch: below |
 
 **Reopen** (tab closed, Rex restarted, or the user asks for the chat back): Launch steps 1 and 3 with the row's worktree path and tab name, `--session-id <omp session id>`, and no `--model`, `--thinking`, or prompt; omp reopens the same conversation with its model and thinking level. `rm -f` the old block's state file, put the new block id in the ledger.
 
