@@ -550,7 +550,7 @@ case_tern_send_after_restart() {
 }
 
 case_tern_last_send_dropped() {
-  turn_ends stop
+  turn_ends toolUse # omp was killed in this turn
   sleep 0.01
   printf '1\n2\n' >"$STUB/slow"
   echo "only message" >"$STUB/msg1"

@@ -53,7 +53,7 @@ chat_state() {
             | .open = ($reason == "toolUse") | .unanswered = false | .exit = false | .stalled = false
           else . end)
       | if .unanswered then "open"
-        elif .last == null then (if .stalled then "stalled" elif .open then "open" else "untouched" end)
+        elif .last == null then (if .stalled then "stalled" else "untouched" end)
         elif .last.reason == "toolUse" then "open"
         elif .last.by_exit then "exited"
         elif .last.reason != "stop" then "stopped"
