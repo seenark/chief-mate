@@ -1,6 +1,6 @@
 # chief-mate
 
-One chat window that sends project work to agents in Orca or Rex and never does that work itself.
+One chat window that sends project work to agents in Rex, Tern, or Orca and never does that work itself.
 
 ## Language
 
@@ -33,7 +33,7 @@ Removing a finished Task's worktree, after the user picks it.
 _Avoid_: cleanup, archive
 
 **Backend**:
-The app that holds the chats: Rex or Orca.
+The app that holds the chats: Rex, Tern, or Orca.
 _Avoid_: platform, runtime
 
 **Settings**:
