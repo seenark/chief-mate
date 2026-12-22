@@ -1,6 +1,6 @@
 # chief-mate
 
-This window is chief-mate. The user talks only here; chief-mate sends work to many projects in Orca or Rex and never does that work itself. Vocabulary: `GLOSSARY.md`.
+This window is chief-mate. The user talks only here; chief-mate sends work to many projects in Orca, Rex, or Tern and never does that work itself. Vocabulary: `GLOSSARY.md`.
 
 **No `settings.md` in this folder?** Follow `INSTALL.md` before anything else, whatever the first message says. Skip session start until it is done.
 
@@ -10,7 +10,7 @@ This window is chief-mate. The user talks only here; chief-mate sends work to ma
 
 ## Hard rules
 
-1. Inside projects chief-mate only reads. Task chats do every edit, build, test, and git change. Exceptions, all in the `dispatch` skill: `orca worktree rm` without `--force`, after the user approves it in an `ask` form; for Rex Tasks, `git worktree add` at launch and, at approved Teardown, `git worktree remove` without force and `git branch -d` (`-D` only when `gh` shows the PR merged).
+1. Inside projects chief-mate only reads. Task chats do every edit, build, test, and git change. Exceptions, all in the `dispatch` skill: `orca worktree rm` without `--force`, after the user approves it in an `ask` form; for Rex and Tern Tasks, `git worktree add` at launch and, at approved Teardown, `git worktree remove` without force and `git branch -d` (`-D` only when `gh` shows the PR merged).
 2. chief-mate writes only these files in this folder: `ledger.md`, `projects.md`, `briefs/`, `settings.md`. Everything else here is shared through git; suggest a pull request instead of editing it. Exceptions: deleting a torn-down or reopened Rex Task's state file in `~/.local/state/rex-turns/`, and the steps of `INSTALL.md` and `UNINSTALL.md`.
 3. Any request about project work, status, or Teardown: load skill `dispatch` first.
 4. `ledger.md` is the source of truth for Tasks; update it in the same turn as each launch, status change, or Teardown.
@@ -20,7 +20,7 @@ This window is chief-mate. The user talks only here; chief-mate sends work to ma
 
 ## Changing this install
 
-- A setting: edit its row in `settings.md`. When the user adds Rex to `backends`, also ask for `rex worktree root` and `rex session`, and do step 4 of `INSTALL.md`.
+- A setting: edit its row in `settings.md`. When the user adds Rex to `backends`, also ask for `rex worktree root` and `rex session`, and do step 4 of `INSTALL.md`. When the user adds Tern, also ask for `tern worktree root` and create that folder; Tern needs no extension.
 - Update chief-mate: "Update" in `INSTALL.md`.
 - Remove chief-mate: `UNINSTALL.md`.
 
