@@ -6,7 +6,8 @@ now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
 # chat_state <block-id> <since epoch ms>: print one state.
 #   unknown  Tern did not answer
 #   gone     Tern does not list the block, or its program ended
-#   open     no turn has ended after <since>, or a newer one is running
+#   untouched  the chat is idle and has taken no message after <since>
+#   open     a turn is running or about to start
 #   clean    the turn ended with stop
 #   steered  as clean, after an interruption and a new message from the user
 #   resumed  as clean, after a Tern restart or crash interrupted it
@@ -25,7 +26,8 @@ chat_state() {
   # `working` was read before the session file, so a turn that ends in between stays open until the next check.
   working=${pane%% *}
   file=${pane#* }
-  [[ $working == false && -f $file ]] || { echo open; return; }
+  [[ $working == false ]] || { echo open; return; }
+  [[ -f $file ]] || { echo untouched; return; }
   # `fromjson?` skips a half-written last line.
   { LC_ALL=C grep -E '"role":"(assistant|user)"|"customType":"(session_exit|session_activation|subagent_reactivation|skill-prompt)"' "$file" || true; } |
     jq -Rrn --argjson since "$2" '
@@ -50,8 +52,9 @@ chat_state() {
               else . end
             | .open = ($reason == "toolUse") | .unanswered = false | .exit = false | .stalled = false
           else . end)
-      | if .last == null and .stalled then "stalled"
-        elif .last == null or .unanswered or .last.reason == "toolUse" then "open"
+      | if .unanswered then "open"
+        elif .last == null then (if .stalled then "stalled" elif .open then "open" else "untouched" end)
+        elif .last.reason == "toolUse" then "open"
         elif .last.by_exit then "exited"
         elif .last.reason != "stop" then "stopped"
         elif .restarted then "resumed"

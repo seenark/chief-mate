@@ -25,7 +25,7 @@ mkdir "$TMP/stubs"
 #   auto              present: every turn ends as soon as it starts
 #   gone              present: the chat no longer exists
 #   down              present: Tern is not running
-#   slow              present: the chat has not taken up the sent message yet
+#   slow              one line per Enter that the chat drops because omp still starts
 #   exited            present: the program in the block ended, the tab is still open
 #   blip              present: the next `tern inspect` alone does not list the block
 # The tern stub also keeps the pane's working flag and the omp session file $SESSION.
@@ -141,7 +141,10 @@ case $5 in
     ;;
   keys)
     echo "$4 $6" >>"$STUB/keys"
-    [[ -e $STUB/slow ]] && exit 0
+    if [[ -s $STUB/slow ]]; then
+      sed -i.bak 1d "$STUB/slow"
+      exit 0
+    fi
     echo true >"$STUB/working"
     entry user
     if [[ -e $STUB/auto ]]; then
@@ -153,7 +156,7 @@ case $5 in
 esac
 EOF
 chmod +x "$TMP/stubs/orca" "$TMP/stubs/rex" "$TMP/stubs/tern"
-export PATH="$TMP/stubs:$PATH"
+export PATH="$TMP/stubs:$PATH" ENTER_SECS=0.05
 
 . "$TMP/stubs/common"
 fail() { echo "  $*"; return 1; }
@@ -539,13 +542,23 @@ case_tern_lost_jobs() {
 case_tern_send_after_restart() {
   turn_ends stop session_exit session_activation
   sleep 0.01
-  : >"$STUB/slow"
-  start_chain
-  hold_turn 1 || return 1
-  rm "$STUB/slow"
+  printf '1\n2\n3\n' >"$STUB/slow"
   : >"$STUB/auto"
-  turn_ends user stop
-  chain_finishes
+  start_chain
+  chain_finishes || return 1
+  [[ ! -s $STUB/slow ]] || fail "the chat never took the message"
+}
+
+case_tern_last_send_dropped() {
+  turn_ends stop
+  sleep 0.01
+  printf '1\n2\n' >"$STUB/slow"
+  echo "only message" >"$STUB/msg1"
+  start "$BIN/tern-chain.sh" "$CHAT" "$STUB/msg1"
+  finish || return 1
+  ((RC == 0)) || { fail "exit $RC"; return 1; }
+  [[ $(cat "$STUB/working") == true ]] || { fail "exited before the chat took the message"; return 1; }
+  (($(sends) == 1)) || fail "expected 1 paste, got $(sends)"
 }
 
 case_tern_program_ended() {
@@ -667,6 +680,7 @@ for backend in orca rex tern; do
     run tern case_tern_new_message "22 an unanswered skill message keeps watch waiting"
     run tern case_tern_lost_jobs "23 watch prints stopped when a restart ended background jobs"
     run tern case_tern_send_after_restart "24 chain goes on in a chat that a restart brought back"
+    run tern case_tern_last_send_dropped "25 presses Enter until the chat takes the last message"
   fi
 done
 
