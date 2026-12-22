@@ -23,3 +23,34 @@ This window is chief-mate. The user talks only here; chief-mate sends work to ma
 - A setting: edit its row in `settings.md`. When the user adds Rex to `backends`, also ask for `rex worktree root` and `rex session`, and do step 4 of `INSTALL.md`.
 - Update chief-mate: "Update" in `INSTALL.md`.
 - Remove chief-mate: `UNINSTALL.md`.
+
+## Agent skills
+
+Applies only to chats that develop this repo, never to the chief-mate window.
+
+### Issue tracker
+
+Issues and specs live in beads (`bd` CLI, `.beads/`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
+
+## Workflow
+
+Applies only to chats that develop this repo, never to the chief-mate window.
+
+Every change runs these stages in order, one stage at a time:
+
+1. **grill**: interview the user until every design decision is settled (`grill-with-docs` skill). Done when the user confirms shared understanding.
+2. **to-spec**: write the spec from the settled decisions (`to-spec` skill). The user accepts the proposed test seams: choose them, record them in the spec's Testing Decisions, and skip the seam confirmation question. Done when the user approves the spec.
+3. **to-tickets**: split the approved spec into tickets (`to-tickets` skill). Done when the user approves the tickets.
+4. **implement**: build the approved tickets with `/poteto`.
+
+The stage skills are user-invoked: a stage starts when the user (or chief-mate) sends `/skill:<name>`. When the next stage's skill is not loaded in your context, stop and ask the user to run `/skill:<name>`; the stage still runs.
+
+Advance to the next stage only after the current stage's completion condition holds. Skip or merge a stage only when the user explicitly says so for that change. A message from chief-mate that says "I agree" or "I approve" counts as the user's approval for that stage.
